@@ -51,7 +51,9 @@ class ArticlesScreen extends ConsumerWidget {
     if (catalog.value case final value?) {
       body = SliverPadding(
         padding: EdgeInsets.only(bottom: padding.bottom),
-        sliver: SliverToBoxAdapter(child: _Catalog(value)),
+        sliver: SliverToBoxAdapter(
+          child: StaggeredEntrance(child: _Catalog(value)),
+        ),
       );
     } else if (catalog.hasError) {
       body = SliverFillRemaining(
@@ -89,7 +91,13 @@ class ArticlesScreen extends ConsumerWidget {
             // the loading and error states stay below it.
             if (!catalog.hasValue)
               SliverToBoxAdapter(child: SizedBox(height: padding.top)),
-            body,
+            SliverFadeSwitcher(
+              state: ContentState.from(
+                hasData: catalog.value != null,
+                hasError: catalog.hasError,
+              ),
+              sliver: body,
+            ),
           ],
         ),
       ),

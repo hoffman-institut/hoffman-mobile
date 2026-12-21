@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hoffman/core/theme/index.dart';
 import 'package:hoffman/core/widgets/app_badge.dart';
+import 'package:hoffman/core/widgets/motion.dart';
 
 // Content cards from the Figma `Components` section (node 1:2). Icons are the
 // closest Material Icons until the exact SVG assets are exported.
@@ -380,17 +381,29 @@ class ContentCardList extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, card) in children.indexed) ...[
-            if (i > 0) ...[
-              const SizedBox(height: gap),
-              const ContentDivider(),
-              const SizedBox(height: gap),
-            ],
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppGrid.margin),
-              child: card,
+          // Each card appears with the divider above it when a
+          // StaggeredEntrance is above the list; otherwise it is static.
+          for (final (i, card) in children.indexed)
+            StaggeredEntranceItem(
+              index: i,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (i > 0) ...[
+                    const SizedBox(height: gap),
+                    const ContentDivider(),
+                    const SizedBox(height: gap),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppGrid.margin,
+                    ),
+                    child: card,
+                  ),
+                ],
+              ),
             ),
-          ],
         ],
       ),
     );

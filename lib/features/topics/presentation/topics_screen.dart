@@ -77,7 +77,9 @@ class _TopicsScreenState extends ConsumerState<TopicsScreen> {
       body = SliverPadding(
         padding: EdgeInsets.only(bottom: padding.bottom),
         sliver: SliverToBoxAdapter(
-          child: _Catalog(value, expandedId: _expandedId, onToggle: _toggle),
+          child: StaggeredEntrance(
+            child: _Catalog(value, expandedId: _expandedId, onToggle: _toggle),
+          ),
         ),
       );
     } else if (catalog.hasError) {
@@ -116,7 +118,13 @@ class _TopicsScreenState extends ConsumerState<TopicsScreen> {
             // the loading and error states stay below it.
             if (!catalog.hasValue)
               SliverToBoxAdapter(child: SizedBox(height: padding.top)),
-            body,
+            SliverFadeSwitcher(
+              state: ContentState.from(
+                hasData: catalog.value != null,
+                hasError: catalog.hasError,
+              ),
+              sliver: body,
+            ),
           ],
         ),
       ),

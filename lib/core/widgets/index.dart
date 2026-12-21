@@ -8,6 +8,7 @@ export 'content_cards.dart';
 export 'flower_background.dart';
 export 'loading_indicator.dart';
 export 'locked_overlay.dart';
+export 'motion.dart';
 export 'share_button.dart';
 export 'state_widgets.dart';
 export 'top_bar_icon_button.dart';

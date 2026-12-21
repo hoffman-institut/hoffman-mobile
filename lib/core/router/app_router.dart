@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:hoffman/core/config/feature_flags.dart';
 import 'package:hoffman/core/router/app_routes.dart';
 import 'package:hoffman/core/router/app_tab_shell.dart';
+import 'package:hoffman/core/router/fade_through_page.dart';
+import 'package:hoffman/core/theme/app_motion.dart';
 import 'package:hoffman/features/articles/index.dart';
 import 'package:hoffman/features/auth/index.dart';
 import 'package:hoffman/features/diary/index.dart';
@@ -74,13 +76,18 @@ String? authGuard({required String location, required AuthGuardState state}) {
   }
 }
 
-/// An [AppTab] route: switching tabs replaces the screen without a
-/// transition.
+/// An [AppTab] route: switching tabs replaces the screen with a fade
+/// through ([FadeThroughPage]), at once when the system reduces motion.
+/// Screens pushed over a tab are left as they were: plain `builder` routes,
+/// whose page go_router picks.
 GoRoute _tabRoute(String path, Widget screen) {
   return GoRoute(
     path: path,
-    pageBuilder: (context, state) =>
-        NoTransitionPage(key: state.pageKey, child: screen),
+    pageBuilder: (context, state) => FadeThroughPage<void>(
+      key: state.pageKey,
+      duration: AppMotion.of(context).medium,
+      child: screen,
+    ),
   );
 }
 

@@ -82,11 +82,13 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
     if (program.value case final value?) {
       body = SliverPadding(
         padding: EdgeInsets.only(bottom: padding.bottom),
-        sliver: _Program(
-          value,
-          showAllCompleted: _showAllCompleted,
-          onToggleCompleted: () =>
-              setState(() => _showAllCompleted = !_showAllCompleted),
+        sliver: StaggeredEntrance(
+          child: _Program(
+            value,
+            showAllCompleted: _showAllCompleted,
+            onToggleCompleted: () =>
+                setState(() => _showAllCompleted = !_showAllCompleted),
+          ),
         ),
       );
     } else if (program.hasError) {
@@ -122,7 +124,13 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
             // the loading and error states stay below it.
             if (!program.hasValue)
               SliverToBoxAdapter(child: SizedBox(height: padding.top)),
-            body,
+            SliverFadeSwitcher(
+              state: ContentState.from(
+                hasData: program.value != null,
+                hasError: program.hasError,
+              ),
+              sliver: body,
+            ),
           ],
         ),
       ),
@@ -167,9 +175,15 @@ class _Program extends StatelessWidget {
     }
     final hasToggle = !finished && completed.length > 1;
 
+    // Order of the day panels and rows in the entrance, top to bottom.
+    final completedStart = finished ? 1 : 0;
+    final activeIndex = completedStart + shownCompleted.length;
+    final lockedStart = activeIndex + (active == null ? 0 : 1);
+
     Widget rows(
       List<DiaryDay> days,
       double gap,
+      int start,
       Widget Function(DiaryDay) row,
     ) {
       return Padding(
@@ -179,7 +193,7 @@ class _Program extends StatelessWidget {
           children: [
             for (final (i, day) in days.indexed) ...[
               if (i > 0) SizedBox(height: gap),
-              row(day),
+              StaggeredEntranceItem(index: start + i, child: row(day)),
             ],
           ],
         ),
@@ -207,11 +221,14 @@ class _Program extends StatelessWidget {
           ),
         if (finished)
           SliverToBoxAdapter(
-            child: DiaryFinishedPanel(
-              key: DiaryScreen.finishedKey,
-              buttonKey: DiaryScreen.viewEntriesKey,
-              totalDays: program.totalDays,
-              onViewEntries: onToggleCompleted,
+            child: StaggeredEntranceItem(
+              index: 0,
+              child: DiaryFinishedPanel(
+                key: DiaryScreen.finishedKey,
+                buttonKey: DiaryScreen.viewEntriesKey,
+                totalDays: program.totalDays,
+                onViewEntries: onToggleCompleted,
+              ),
             ),
           ),
         if (hasToggle)
@@ -232,6 +249,7 @@ class _Program extends StatelessWidget {
               child: rows(
                 shownCompleted,
                 _completedGap,
+                completedStart,
                 (day) => DiaryCompletedDayRow(
                   key: DiaryScreen.dayKey(day.dayNumber),
                   day: day,
@@ -242,13 +260,16 @@ class _Program extends StatelessWidget {
           ),
         if (active != null)
           SliverToBoxAdapter(
-            child: DiaryActiveDayPanel(
-              key: DiaryScreen.activeKey,
-              startKey: DiaryScreen.startKey,
-              day: active,
-              totalDays: program.totalDays,
-              progress: program.progress,
-              onStart: () => open(active),
+            child: StaggeredEntranceItem(
+              index: activeIndex,
+              child: DiaryActiveDayPanel(
+                key: DiaryScreen.activeKey,
+                startKey: DiaryScreen.startKey,
+                day: active,
+                totalDays: program.totalDays,
+                progress: program.progress,
+                onStart: () => open(active),
+              ),
             ),
           ),
         if (locked.isNotEmpty)
@@ -263,10 +284,13 @@ class _Program extends StatelessWidget {
             sliver: SliverList.separated(
               itemCount: locked.length,
               separatorBuilder: (_, _) => const SizedBox(height: _lockedGap),
-              itemBuilder: (context, i) => DiaryLockedDayRow(
-                key: DiaryScreen.dayKey(locked[i].dayNumber),
-                day: locked[i],
-                onTap: () => open(locked[i]),
+              itemBuilder: (context, i) => StaggeredEntranceItem(
+                index: lockedStart + i,
+                child: DiaryLockedDayRow(
+                  key: DiaryScreen.dayKey(locked[i].dayNumber),
+                  day: locked[i],
+                  onTap: () => open(locked[i]),
+                ),
               ),
             ),
           ),
