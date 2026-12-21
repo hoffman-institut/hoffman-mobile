@@ -105,6 +105,14 @@ class WidgetsShowcaseScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           const AppTextField(hintText: '___   ___   ___   ___   ___   ___'),
+          const SizedBox(height: AppSpacing.md),
+          const AppTextField(
+            hintText: 'Ваш ответ — многострочное поле дневника',
+            fillColor: AppColors.lightBlueTint,
+            keyboardType: TextInputType.multiline,
+            minLines: 3,
+            maxLines: null,
+          ),
           const _Section('AppBadge'),
           Wrap(
             spacing: AppSpacing.sm,

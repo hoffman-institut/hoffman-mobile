@@ -474,12 +474,15 @@ class _DiarySection extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.lg),
                     // TODO(figma): 612:7393 also shows the day's task, which
                     // GET /home does not return yet.
+                    // The current day, to answer it (or, once all are done,
+                    // to read the last one); back returns home.
                     AppGridButton(
                       key: HomeScreen.diaryContinueKey,
                       label: HomeText.continueDiary,
                       variant: AppButtonVariant.secondary,
                       trailingIcon: Icons.arrow_forward_rounded,
-                      onPressed: () => context.go(AppRoutes.diary),
+                      onPressed: () =>
+                          context.push(AppRoutes.diaryDay(currentDay)),
                     ),
                   ],
                 )

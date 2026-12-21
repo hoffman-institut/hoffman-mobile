@@ -230,4 +230,39 @@ void main() {
 
     expect(find.text('123'), findsOneWidget);
   });
+
+  testWidgets('multi-line (the diary answer): grows from minLines, keeps '
+      'line breaks', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await pumpThemed(
+      tester,
+      AppTextField(
+        controller: controller,
+        minLines: 3,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+      ),
+      width: 361,
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect((field.minLines, field.maxLines), (3, null));
+    final threeLines = tester.getSize(find.byType(TextField)).height;
+
+    await tester.enterText(find.byType(TextField), '1\n2\n3\n4\n5\n6');
+    await tester.pump();
+
+    expect(controller.text, '1\n2\n3\n4\n5\n6');
+    expect(
+      tester.getSize(find.byType(TextField)).height,
+      greaterThan(threeLines),
+    );
+  });
+
+  testWidgets('single-line by default', (tester) async {
+    await pumpThemed(tester, const AppTextField(label: 'Email'), width: 361);
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect((field.minLines, field.maxLines), (null, 1));
+  });
 }

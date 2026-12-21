@@ -35,6 +35,9 @@ class AppTextField extends StatelessWidget {
     this.textInputAction,
     this.autofillHints,
     this.onSubmitted,
+    this.minLines,
+    this.maxLines = 1,
+    this.contentPadding = const EdgeInsets.all(_contentPadding),
   });
 
   /// Corner radius of the input box. Figma uses 3px, which is not on the
@@ -68,6 +71,12 @@ class AppTextField extends StatelessWidget {
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onSubmitted;
+
+  /// Lines of a multi-line field (e.g. the diary answer); single-line by
+  /// default. `null` [maxLines] grows with the text.
+  final int? minLines;
+  final int? maxLines;
+  final EdgeInsetsGeometry contentPadding;
 
   bool get _hasError => errorText != null;
 
@@ -111,6 +120,8 @@ class AppTextField extends StatelessWidget {
           textInputAction: textInputAction,
           autofillHints: autofillHints,
           onSubmitted: onSubmitted,
+          minLines: minLines,
+          maxLines: maxLines,
           style: textTheme.bodySmall,
           cursorColor: AppColors.basicBlack,
           decoration: InputDecoration(
@@ -122,7 +133,7 @@ class AppTextField extends StatelessWidget {
               color: AppColors.softBlack,
             ),
             hoverColor: Colors.transparent,
-            contentPadding: const EdgeInsets.all(_contentPadding),
+            contentPadding: contentPadding,
             border: _border(null),
             enabledBorder: _border(_hasError ? AppColors.fireRed : null),
             focusedBorder: _border(
