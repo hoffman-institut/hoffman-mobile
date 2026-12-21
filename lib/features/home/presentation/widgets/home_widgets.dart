@@ -487,9 +487,17 @@ class DiaryProgressTrack extends StatelessWidget {
                   borderRadius: _radius,
                 ),
               ),
-              FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: value.clamp(0, 1),
+              // Fills up to [value] when first shown and when [value]
+              // changes; other rebuilds keep it where it is.
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: value.clamp(0, 1).toDouble()),
+                duration: AppMotion.of(context).long,
+                curve: AppMotion.decelerate,
+                builder: (context, fill, child) => FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: fill,
+                  child: child,
+                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: AppColors.basicBlack,

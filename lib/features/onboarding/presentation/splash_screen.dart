@@ -25,7 +25,9 @@ class SplashScreen extends ConsumerStatefulWidget {
     Duration(milliseconds: 1800),
   ];
 
-  static const Duration fadeDuration = Duration(milliseconds: 400);
+  /// The fade between two phases. On screen it comes from
+  /// [AppMotion.of], which makes it zero when the system reduces motion.
+  static const Duration fadeDuration = AppMotion.long;
 
   static Duration get totalDuration =>
       phaseDurations.fold(Duration.zero, (sum, d) => sum + d);
@@ -116,7 +118,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             )
           else
             AnimatedSwitcher(
-              duration: SplashScreen.fadeDuration,
+              duration: AppMotion.of(context).long,
+              switchInCurve: AppMotion.standard,
+              switchOutCurve: AppMotion.standard,
               child: KeyedSubtree(
                 key: ValueKey(_phase),
                 child: switch (_phase) {
@@ -132,14 +136,29 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 }
 
-/// `HP LOGO com 1`, 45×46, centered.
+/// `HP LOGO com 1`, 45×46, centered. Appears once: fades in while it
+/// grows from [_startScale] to its size (ТЗ 5.1.1).
 class _Logo extends StatelessWidget {
   const _Logo();
+
+  static const double _startScale = 0.96;
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Image.asset(SplashScreen.logoAsset, width: 45, height: 46),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: AppMotion.of(context).long,
+        curve: AppMotion.decelerate,
+        builder: (context, t, child) => Opacity(
+          opacity: t,
+          child: Transform.scale(
+            scale: _startScale + (1 - _startScale) * t,
+            child: child,
+          ),
+        ),
+        child: Image.asset(SplashScreen.logoAsset, width: 45, height: 46),
+      ),
     );
   }
 }

@@ -103,7 +103,13 @@ class HomeScreen extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             const SliverToBoxAdapter(child: _Header()),
-            body,
+            SliverFadeSwitcher(
+              state: ContentState.from(
+                hasData: home.value != null,
+                hasError: home.hasError,
+              ),
+              sliver: body,
+            ),
           ],
         ),
       ),

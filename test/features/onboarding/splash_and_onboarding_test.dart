@@ -40,6 +40,71 @@ void main() {
       expect(currentPath(container), AppRoutes.login);
     });
 
+    testWidgets('the logo fades in growing from 0.96, once (ТЗ 5.1.1)', (
+      tester,
+    ) async {
+      await pumpApp(tester, TestEnvironment(), skipSplash: false);
+      await tester.pump();
+
+      final logo = find.image(const AssetImage(SplashScreen.logoAsset));
+      double opacity() => tester
+          .widget<Opacity>(
+            find.ancestor(of: logo, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      double scale() => tester
+          .widget<Transform>(
+            find.ancestor(of: logo, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .entry(0, 0);
+
+      expect(opacity(), 0);
+      expect(scale(), closeTo(0.96, 1e-6));
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(opacity(), inExclusiveRange(0, 1));
+      expect(scale(), inExclusiveRange(0.96, 1));
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(opacity(), 1);
+      expect(scale(), 1);
+      // Nothing loops: the logo stays put until the next phase.
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await finishSplash(tester);
+    });
+
+    testWidgets('reduced motion: the logo shows at once, phases switch '
+        'without a fade', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpApp(tester, TestEnvironment(), skipSplash: false);
+      await tester.pump();
+
+      final logo = find.image(const AssetImage(SplashScreen.logoAsset));
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(of: logo, matching: find.byType(Opacity)).first,
+            )
+            .opacity,
+        1,
+      );
+
+      await tester.pump(SplashScreen.phaseDurations[0]);
+      await tester.pump();
+      expect(logo, findsNothing);
+      expect(find.text('hoffman'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await finishSplash(tester);
+    });
+
     testWidgets('a valid stored token (GET /auth/me → 200) opens home', (
       tester,
     ) async {
