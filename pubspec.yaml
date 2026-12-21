@@ -66,6 +66,7 @@ dependencies:
   firebase_remote_config: ^6.7.0
   shared_preferences: ^2.5.5
   share_plus: ^13.3.0
+  flutter_timezone: ^5.1.1
 
 dev_dependencies:
   flutter_test:

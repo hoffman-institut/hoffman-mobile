@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hoffman/core/router/index.dart';
 import 'package:hoffman/core/widgets/index.dart';
 import 'package:hoffman/features/auth/index.dart';
+import 'package:hoffman/features/diary/index.dart';
 import 'package:hoffman/features/home/index.dart';
 import 'package:hoffman/features/meditations/index.dart';
 import 'package:hoffman/features/profile/index.dart';
 
+import '../../features/diary/diary_harness.dart';
 import '../../features/home/home_harness.dart';
 import '../../features/meditations/meditations_harness.dart';
 import '../../helpers/app_harness.dart';
@@ -42,18 +44,6 @@ const _protectedRoutes = <String>[
   AppRoutes.profileVerificationConfirmed,
   AppRoutes.profileVerificationNotConfirmed,
 ];
-
-/// Protected routes still served by [PlaceholderScreen].
-final Iterable<String> _placeholderRoutes = _protectedRoutes.where(
-  (p) =>
-      p != AppRoutes.verification &&
-      p != AppRoutes.home &&
-      !p.startsWith(AppRoutes.meditations) &&
-      !p.startsWith(AppRoutes.tools) &&
-      !p.startsWith(AppRoutes.topics) &&
-      !p.startsWith(AppRoutes.articles) &&
-      !p.startsWith(AppRoutes.profile),
-);
 
 const _authRoutes = <String>[
   AppRoutes.onboarding,
@@ -161,33 +151,28 @@ void main() {
     });
   });
 
-  testWidgets('signed in: navigates to every placeholder route', (
-    tester,
-  ) async {
-    final router = createAppRouter(
-      initialLocation: AppRoutes.diary,
-      readGuardState: () => _state(AuthStatus.signedIn),
-    );
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  testWidgets('signed in: the diary list and a diary day open the diary '
+      'screens above the tab bar', (tester) async {
+    final container = await pumpApp(tester, diaryEnv());
+    final router = container.read(appRouterProvider)..go(AppRoutes.diary);
     await tester.pumpAndSettle();
 
-    for (final path in _placeholderRoutes) {
-      router.go(path);
-      await tester.pumpAndSettle();
+    expect(find.byType(DiaryScreen), findsOneWidget);
+    expect(
+      tester.widget<AppTabBar>(find.byType(AppTabBar)).currentIndex,
+      AppTab.diary.index,
+    );
 
-      expect(router.routerDelegate.currentConfiguration.uri.path, path);
-      expect(find.byType(PlaceholderScreen), findsOneWidget);
-      // Tab lists and content screens alike sit above the tab bar; a
-      // content screen marks the tab of its section.
-      expect(find.byType(AppTabBar), findsOneWidget, reason: path);
-      expect(
-        tester.widget<AppTabBar>(find.byType(AppTabBar)).currentIndex,
-        AppTab.sectionOf(path)?.index ?? -1,
-        reason: path,
-      );
-    }
+    unawaited(router.push(AppRoutes.diaryDay(25)));
+    await tester.pumpAndSettle();
+
+    expect(currentPath(container), '/diary/25');
+    expect(find.byType(DiaryDayScreen), findsOneWidget);
+    expect(find.byType(AppTabBar), findsOneWidget);
+    expect(
+      tester.widget<AppTabBar>(find.byType(AppTabBar)).currentIndex,
+      AppTab.diary.index,
+    );
   });
 
   testWidgets('tab bar: five tabs in the mockup order, tapping one opens its '
@@ -198,8 +183,15 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.pumpAndSettle();
+    // No session behind the fixed guard state: the diary screens keep
+    // loading, so the spinner never settles.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: TestEnvironment().overrides,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pump();
 
     final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
     expect(bar.items.map((i) => i.label), [
@@ -214,7 +206,8 @@ void main() {
     // The other tabs need the providers; home_screen_test covers them.
     for (final tab in [AppTab.diary]) {
       await tester.tap(find.bySemanticsLabel(tab.item.label));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(router.routerDelegate.currentConfiguration.uri.path, tab.route);
       expect(
@@ -464,17 +457,23 @@ void main() {
     });
   });
 
-  testWidgets('shows the :id path parameter on a detail route', (tester) async {
+  testWidgets('a diary day that is not a number is not found', (tester) async {
     final router = createAppRouter(
       initialLocation: '/diary/abc-123',
       readGuardState: () => _state(AuthStatus.signedIn),
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: TestEnvironment().overrides,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('id: abc-123'), findsOneWidget);
+    expect(find.byType(DiaryDayScreen), findsOneWidget);
+    expect(find.text(DiaryText.notFound), findsOneWidget);
   });
 
   testWidgets('signed out: a deep link to a protected route opens /login', (

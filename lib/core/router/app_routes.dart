@@ -21,8 +21,7 @@ abstract final class AppRoutes {
   static const String home = '/home';
 
   // Content sections. Their list routes are the bottom tabs, except
-  // [topics], which shares the tools tab; only the diary screens are still
-  // placeholders.
+  // [topics], which shares the tools tab.
   static const String meditations = '/meditations';
   static const String tools = '/tools';
   static const String topics = '/topics';
@@ -34,6 +33,9 @@ abstract final class AppRoutes {
   static String tool(int id) => '$tools/$id';
   static String topic(int id) => '$topics/$id';
   static String article(int id) => '$articles/$id';
+
+  /// A day of the 100-day diary, 1-based — Figma 2:1644.
+  static String diaryDay(int day) => '$diary/$day';
 
   /// "Личный кабинет" — Figma 651:3334 (not verified) / 651:3729 (verified).
   static const String profile = '/profile';

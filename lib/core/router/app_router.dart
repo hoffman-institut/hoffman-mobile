@@ -4,9 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:hoffman/core/config/feature_flags.dart';
 import 'package:hoffman/core/router/app_routes.dart';
 import 'package:hoffman/core/router/app_tab_shell.dart';
-import 'package:hoffman/core/router/placeholder_screen.dart';
 import 'package:hoffman/features/articles/index.dart';
 import 'package:hoffman/features/auth/index.dart';
+import 'package:hoffman/features/diary/index.dart';
 import 'package:hoffman/features/home/index.dart';
 import 'package:hoffman/features/meditations/index.dart';
 import 'package:hoffman/features/onboarding/index.dart';
@@ -72,14 +72,6 @@ String? authGuard({required String location, required AuthGuardState state}) {
     case AuthStatus.justRegistered:
       return isAuthRoute(location) ? AppRoutes.verification : null;
   }
-}
-
-GoRoute _placeholderRoute(String path, String title) {
-  return GoRoute(
-    path: path,
-    builder: (context, state) =>
-        PlaceholderScreen(title: title, pathParameters: state.pathParameters),
-  );
 }
 
 /// An [AppTab] route: switching tabs replaces the screen without a
@@ -169,7 +161,7 @@ GoRouter createAppRouter({
           _tabRoute(AppRoutes.articles, const ArticlesScreen()),
           _tabRoute(AppRoutes.meditations, const MeditationsScreen()),
           _tabRoute(AppRoutes.tools, const ToolsScreen()),
-          _tabRoute(AppRoutes.diary, const PlaceholderScreen(title: 'Diary')),
+          _tabRoute(AppRoutes.diary, const DiaryScreen()),
           GoRoute(
             path: '/meditations/:id',
             builder: (context, state) => MeditationDetailScreen(
@@ -193,7 +185,15 @@ GoRouter createAppRouter({
               id: int.tryParse(state.pathParameters['id']!),
             ),
           ),
-          _placeholderRoute('/diary/:id', 'Diary entry'),
+          // A diary day, pushed from the list or home. Opening a day ahead
+          // of the user's progress (e.g. from a deep link) is safe: the
+          // backend answers DAY_LOCKED and the screen shows it locked.
+          GoRoute(
+            path: '/diary/:day',
+            builder: (context, state) => DiaryDayScreen(
+              dayNumber: int.tryParse(state.pathParameters['day']!),
+            ),
+          ),
           GoRoute(
             path: '/articles/:id',
             builder: (context, state) => ArticleDetailScreen(

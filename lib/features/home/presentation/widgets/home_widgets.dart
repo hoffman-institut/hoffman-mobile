@@ -408,8 +408,8 @@ class HomeSectionEmpty extends StatelessWidget {
   }
 }
 
-/// Progress of the current diary day (612:7386): `День 25`, `из 100` and
-/// an 8px bar filled to [value].
+/// Progress of the current diary day (612:7386): `День 25` above the
+/// [DiaryProgressTrack].
 class DiaryProgressBar extends StatelessWidget {
   const DiaryProgressBar({
     required this.day,
@@ -418,9 +418,8 @@ class DiaryProgressBar extends StatelessWidget {
     super.key,
   });
 
-  static const double barHeight = 8;
-  static const double borderWidth = 0.5;
-  static const BorderRadius _radius = BorderRadius.all(Radius.circular(5));
+  static const double barHeight = DiaryProgressTrack.barHeight;
+  static const double borderWidth = DiaryProgressTrack.borderWidth;
 
   final int day;
   final int totalDays;
@@ -430,46 +429,79 @@ class DiaryProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Semantics(
       label: '${HomeText.day(day)} ${HomeText.ofTotal(totalDays)}',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(HomeText.day(day), style: textTheme.titleLarge),
+          Text(
+            HomeText.day(day),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: AppSpacing.lg),
-          Text(HomeText.ofTotal(totalDays), style: textTheme.labelMedium),
-          const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            height: barHeight,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                DecoratedBox(
+          DiaryProgressTrack(totalDays: totalDays, value: value),
+        ],
+      ),
+    );
+  }
+}
+
+/// `из 100` over an 8px bar filled to [value] (Figma `progress`, 106:930):
+/// the lower half of [DiaryProgressBar], also on the diary screens.
+class DiaryProgressTrack extends StatelessWidget {
+  const DiaryProgressTrack({
+    required this.totalDays,
+    required this.value,
+    super.key,
+  });
+
+  static const double barHeight = 8;
+  static const double borderWidth = 0.5;
+  static const BorderRadius _radius = BorderRadius.all(Radius.circular(5));
+
+  final int totalDays;
+
+  /// 0–1.
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          HomeText.ofTotal(totalDays),
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: barHeight,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  border: Border.all(width: borderWidth),
+                  borderRadius: _radius,
+                ),
+              ),
+              FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: value.clamp(0, 1),
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.background,
+                    color: AppColors.basicBlack,
                     border: Border.all(width: borderWidth),
                     borderRadius: _radius,
                   ),
                 ),
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: value.clamp(0, 1),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.basicBlack,
-                      border: Border.all(width: borderWidth),
-                      borderRadius: _radius,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

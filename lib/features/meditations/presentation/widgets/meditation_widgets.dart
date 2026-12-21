@@ -19,8 +19,16 @@ bool isNotFound(Object? error) =>
 /// back chevron of [MeditationTopBar] on top, and in the center
 /// [LockedOverlayText.graduatesOnlySectionTitle] with the 20px lock under it
 /// ([LockedOverlay]). No buttons.
+///
+/// The diary reuses it: for non-graduates as is, and with [title]
+/// [LockedOverlayText.lockedDayTitle] for a day not open yet (Figma
+/// 131:3602, the same layout).
 class MeditationLockedView extends StatelessWidget {
-  const MeditationLockedView({required this.onBack, super.key});
+  const MeditationLockedView({
+    required this.onBack,
+    super.key,
+    this.title = LockedOverlayText.graduatesOnlySectionTitle,
+  });
 
   static const Key viewKey = ValueKey('meditation-locked');
 
@@ -30,6 +38,7 @@ class MeditationLockedView extends StatelessWidget {
   static const Alignment blockAlignment = Alignment(0, 2 * 267 / 570 - 1);
 
   final VoidCallback onBack;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -45,11 +54,8 @@ class MeditationLockedView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 MeditationTopBar(onBack: onBack),
-                const Expanded(
-                  child: LockedOverlay(
-                    title: LockedOverlayText.graduatesOnlySectionTitle,
-                    alignment: blockAlignment,
-                  ),
+                Expanded(
+                  child: LockedOverlay(title: title, alignment: blockAlignment),
                 ),
               ],
             ),

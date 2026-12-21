@@ -5,6 +5,7 @@ import 'package:hoffman/core/theme/index.dart';
 import 'package:hoffman/core/widgets/index.dart';
 import 'package:hoffman/features/articles/index.dart';
 import 'package:hoffman/features/auth/index.dart';
+import 'package:hoffman/features/diary/index.dart';
 import 'package:hoffman/features/home/index.dart';
 import 'package:hoffman/features/meditations/index.dart';
 import 'package:hoffman/features/onboarding/index.dart';
@@ -167,7 +168,7 @@ void main() {
               AppRoutes.articles => ArticlesScreen,
               AppRoutes.tools => ToolsScreen,
               AppRoutes.topics => TopicsScreen,
-              _ => PlaceholderScreen,
+              _ => DiaryScreen,
             }),
             findsOneWidget,
           );
@@ -583,9 +584,8 @@ void main() {
   });
 
   group('diary block', () {
-    testWidgets('available: current day, progress and "Продолжить" → diary', (
-      tester,
-    ) async {
+    testWidgets('available: current day, progress and "Продолжить" → the '
+        'current day', (tester) async {
       final container = await pumpApp(tester, homeEnv());
 
       final bar = tester.widget<DiaryProgressBar>(
@@ -603,7 +603,9 @@ void main() {
       expectGridButton(tester, find.byKey(HomeScreen.diaryContinueKey));
 
       await tapAndSettle(tester, find.byKey(HomeScreen.diaryContinueKey));
-      expect(currentPath(container), AppRoutes.diary);
+      // Pushed: the day to answer, back returns home.
+      expect(currentPath(container), AppRoutes.diaryDay(25));
+      expect(find.byType(DiaryDayScreen), findsOneWidget);
     });
 
     // Not a confirmed graduate: no diary section at all — no cover, no
