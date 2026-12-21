@@ -56,6 +56,8 @@ void main() {
         find.text('День 25.\nТема 25', skipOffstage: false),
         findsOneWidget,
       );
+      // The task without its answer field: `task_text` here ends with an
+      // `[[answer]]` marker.
       expect(find.text(taskText(25), skipOffstage: false), findsOneWidget);
 
       // Locked: number and lock, never the task.
@@ -71,6 +73,50 @@ void main() {
       expect(find.text(taskText(26), skipOffstage: false), findsNothing);
     });
 
+    testWidgets('the active day preview shows the paragraphs only: no '
+        '[[answer]] marker, whatever the number of fields', (tester) async {
+      final blocks = [
+        textBlock('Вспомните утро.\n'),
+        answerBlock(1),
+        textBlock('\nЧто вы почувствовали?'),
+        answerBlock(2),
+        textBlock('   '),
+        answerBlock(3),
+      ];
+      final days =
+          (daysResponse().body! as Map<String, Object?>)['data']!
+              as List<Object?>;
+      await openDiary(
+        tester,
+        diaryEnv({
+          getDays: FakeResponse(200, {
+            'data': [
+              for (final day in days.cast<Map<String, Object?>>())
+                if (day['day_number'] == 25)
+                  dayJson(25, 'active', blocks: blocks)
+                else
+                  day,
+            ],
+          }),
+        }),
+        AppRoutes.diary,
+      );
+
+      // `task_text` of that day does carry the markers.
+      expect(taskTextOf(blocks), contains(DiaryDay.answerMarker));
+      expect(
+        find.text(
+          'Вспомните утро.\nЧто вы почувствовали?',
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(DiaryDay.answerMarker, skipOffstage: false),
+        findsNothing,
+      );
+    });
+
     testWidgets('"Начать" opens the active day to answer it', (tester) async {
       final container = await openDiary(tester, diaryEnv(), AppRoutes.diary);
 
@@ -81,7 +127,7 @@ void main() {
 
       expect(currentPath(container), AppRoutes.diaryDay(25));
       expect(find.byType(DiaryDayScreen), findsOneWidget);
-      expect(find.byKey(DiaryDayScreen.answerFieldKey), findsOneWidget);
+      expect(find.byKey(DiaryDayScreen.answerFieldKey(1)), findsOneWidget);
     });
 
     testWidgets('"Предыдущие дни" unfolds every answered day; "Смотреть" '
@@ -97,7 +143,14 @@ void main() {
 
       await tapAndSettle(tester, _day(24));
       expect(currentPath(container), AppRoutes.diaryDay(24));
-      expect(find.byKey(DiaryDayScreen.answerKey), findsOneWidget);
+      expect(
+        tester
+            .widget<DiaryAnswerField>(
+              find.byKey(DiaryDayScreen.answerFieldKey(1)),
+            )
+            .readOnly,
+        isTrue,
+      );
     });
 
     testWidgets('a locked day opens as locked: "Попробуйте завтра"', (
@@ -110,7 +163,7 @@ void main() {
       expect(currentPath(container), AppRoutes.diaryDay(26));
       expect(find.byKey(MeditationLockedView.viewKey), findsOneWidget);
       expect(find.text(LockedOverlayText.lockedDayTitle), findsOneWidget);
-      expect(find.byKey(DiaryDayScreen.answerFieldKey), findsNothing);
+      expect(find.byType(DiaryAnswerField), findsNothing);
     });
 
     testWidgets('the first day: no answered days, no toggle', (tester) async {

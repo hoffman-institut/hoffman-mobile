@@ -3,6 +3,8 @@ import 'package:hoffman/features/diary/index.dart';
 
 import 'diary_harness.dart';
 
+const Object _missing = Object();
+
 List<Object?> _list(Object? body) =>
     (body! as Map<String, Object?>)['data']! as List<Object?>;
 
@@ -16,18 +18,27 @@ void main() {
       expect(day.status, DiaryDayStatus.active);
       expect(day.isActive, isTrue);
       // Line breaks, dots and the QR placeholder are kept untouched.
-      expect(day.taskText, taskText(25));
-      expect(day.taskText, contains('\n..........................\nQR-CODE'));
+      expect(day.content, [
+        DiaryTextBlock(taskText(25)),
+        const DiaryAnswerBlock(1),
+      ]);
+      expect(
+        (day.content.first as DiaryTextBlock).text,
+        contains('\n..........................\nQR-CODE'),
+      );
+      expect(day.answers, isEmpty);
       expect(day.answer, isNull);
     });
 
-    test('parses a completed day with its answer', () {
+    test('parses a completed day with its answers', () {
       final day = DiaryDay.fromJson(
-        dayJson(24, 'completed', answer: entryJson('Мой ответ')),
+        dayJson(24, 'completed', answer: entryJson(['Мой ответ'])),
       );
 
       expect(day.isCompleted, isTrue);
-      expect(day.answer?.answerText, 'Мой ответ');
+      expect(day.answers, ['Мой ответ']);
+      expect(day.answerFor(1), 'Мой ответ');
+      expect(day.answer?.answers, ['Мой ответ']);
       expect(day.answer?.completedDate, '2026-12-20');
       expect(
         day.answer?.completedAt,
@@ -40,6 +51,9 @@ void main() {
 
       expect(day.isLocked, isTrue);
       expect(day.taskText, isNull);
+      expect(day.blocks, isNull);
+      expect(day.content, isEmpty);
+      expect(day.answerFields, isEmpty);
     });
 
     test('an unknown or missing status is treated as locked', () {
@@ -49,6 +63,148 @@ void main() {
         DiaryDay.fromJson(const {'day_number': 3, 'title': 'x'}).isLocked,
         isTrue,
       );
+    });
+  });
+
+  group('DiaryDay blocks', () {
+    test('text and answer blocks in the order they come', () {
+      final day = DiaryDay.fromJson(
+        dayJson(
+          25,
+          'active',
+          blocks: [
+            textBlock('Абзац 1.\n\n.........'),
+            answerBlock(1),
+            textBlock('Абзац 2'),
+            answerBlock(2),
+            textBlock('Абзац 3'),
+          ],
+        ),
+      );
+
+      expect(day.content, const [
+        DiaryTextBlock('Абзац 1.\n\n.........'),
+        DiaryAnswerBlock(1),
+        DiaryTextBlock('Абзац 2'),
+        DiaryAnswerBlock(2),
+        DiaryTextBlock('Абзац 3'),
+      ]);
+      expect(day.answerFields, const [
+        DiaryAnswerBlock(1),
+        DiaryAnswerBlock(2),
+      ]);
+    });
+
+    test('taskPreview: the paragraphs without fields, markers or blank '
+        'lines around them', () {
+      final day = DiaryDay.fromJson(
+        dayJson(
+          25,
+          'active',
+          blocks: [
+            textBlock('\nАбзац 1.\n\n.........\n'),
+            answerBlock(1),
+            textBlock(' \n '),
+            answerBlock(2),
+            textBlock('Абзац 2'),
+          ],
+        ),
+      );
+
+      expect(day.taskText, contains(DiaryDay.answerMarker));
+      expect(day.taskPreview, 'Абзац 1.\n\n.........\nАбзац 2');
+      // Without blocks, from task_text with its markers removed.
+      final legacy = DiaryDay.fromJson({
+        ...dayJson(25, 'active'),
+        'blocks': null,
+        'task_text': '[[answer]]\nТекст [[answer]]',
+      });
+      expect(legacy.taskPreview, isNot(contains(DiaryDay.answerMarker)));
+      expect(DiaryDay.fromJson(dayJson(26, 'locked')).taskPreview, isEmpty);
+    });
+
+    test('a day without fields has only paragraphs', () {
+      final day = DiaryDay.fromJson(
+        dayJson(25, 'active', blocks: [textBlock('Просто прочитайте')]),
+      );
+
+      expect(day.content, const [DiaryTextBlock('Просто прочитайте')]);
+      expect(day.answerFields, isEmpty);
+    });
+
+    test('unknown or malformed blocks are skipped', () {
+      final day = DiaryDay.fromJson({
+        ...dayJson(25, 'active'),
+        'blocks': [
+          textBlock('Текст'),
+          const {'type': 'video', 'url': 'x'},
+          const {'type': 'text'},
+          const {'type': 'answer'},
+          const {'type': 'answer', 'field': 0},
+          const {'type': 'answer', 'field': '2'},
+          'answer',
+          null,
+          answerBlock(1),
+        ],
+      });
+
+      expect(day.content, const [DiaryTextBlock('Текст'), DiaryAnswerBlock(1)]);
+    });
+
+    for (final (name, blocks) in [
+      ('missing', _missing),
+      ('null', null),
+      ('empty', const <Object>[]),
+      ('not a list', 'text'),
+    ]) {
+      test('blocks $name: the task as one paragraph without fields', () {
+        final json = {
+          ...dayJson(25, 'active'),
+          'task_text': 'Начало\n[[answer]]\nКонец',
+        };
+        if (identical(blocks, _missing)) {
+          json.remove('blocks');
+        } else {
+          json['blocks'] = blocks;
+        }
+        final day = DiaryDay.fromJson(json);
+
+        expect(day.content, const [DiaryTextBlock('Начало\n\nКонец')]);
+        expect(day.answerFields, isEmpty);
+      });
+    }
+
+    test('saved answers by field number; missing ones are empty', () {
+      final day = DiaryDay.fromJson({
+        ...dayJson(
+          24,
+          'completed',
+          blocks: [answerBlock(1), answerBlock(2), answerBlock(3)],
+        ),
+        'answers': const ['Один', null, 'Три'],
+      });
+
+      expect(day.answerFor(1), 'Один');
+      expect(day.answerFor(2), '');
+      expect(day.answerFor(3), 'Три');
+      // An entry saved before the task got more fields.
+      expect(
+        DiaryDay.fromJson({
+          ...dayJson(24, 'completed'),
+          'answers': const ['Один'],
+        }).answerFor(2),
+        '',
+      );
+    });
+
+    test('without top-level answers, those of the old answer object', () {
+      final day = DiaryDay.fromJson({
+        ...dayJson(24, 'completed'),
+        'answer': entryJson(['Старый']),
+      });
+
+      expect(day.answers, ['Старый']);
+      expect(day.answer?.completedDate, '2026-12-20');
     });
   });
 

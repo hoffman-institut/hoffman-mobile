@@ -13,12 +13,13 @@ import 'package:hoffman/features/diary/presentation/widgets/diary_widgets.dart';
 import 'package:hoffman/features/home/index.dart';
 import 'package:hoffman/features/meditations/index.dart';
 
-/// A diary day (ТЗ 5.8, Figma 2:1644 `Day`), from `GET /diary/days/{n}`:
-/// the header with the day number and the progress, the title, the task
-/// and, for the active day, the answer field and `Сохранить`.
+/// A diary day (ТЗ 5.8, Figma 612:6214 `Day`), from `GET /diary/days/{n}`:
+/// the header with the day number and the progress, the title, then the
+/// day's blocks in order — paragraphs of the task and answer fields — and,
+/// for the active day, one `Сохранить` under them all.
 ///
-/// A completed day is read only: its saved answer is shown, never
-/// editable. So is the active day right after its answer is saved.
+/// A completed day is read only: the same blocks, its saved answers in the
+/// fields, no button. So is the active day right after it is saved.
 ///
 /// Full screen instead:
 /// - 403 `ACCESS_DENIED` (not a confirmed graduate): [MeditationLockedView]
@@ -32,21 +33,30 @@ class DiaryDayScreen extends ConsumerStatefulWidget {
   /// `null` when the route's `:day` is not a number.
   final int? dayNumber;
 
+  /// The blocks of the day: paragraphs and answer fields.
   static const Key taskKey = ValueKey('diary-day-task');
-  static const Key answerFieldKey = ValueKey('diary-day-answer-field');
   static const Key saveKey = ValueKey('diary-day-save');
-  static const Key answerKey = ValueKey('diary-day-answer');
+  static const Key savingKey = ValueKey('diary-day-saving');
   static const Key saveErrorKey = ValueKey('diary-day-save-error');
 
-  /// Lines of the answer field before it starts to grow (66px box, 2:1659).
-  static const int answerMinLines = 3;
+  /// The answer field number [field] (1-based).
+  static Key answerFieldKey(int field) =>
+      ValueKey('diary-day-answer-field-$field');
+
+  /// The paragraph at [index] of the day's blocks.
+  static Key textBlockKey(int index) => ValueKey('diary-day-text-$index');
+
+  /// Size of the progress shown next to `Сохранить` while saving.
+  static const double savingIndicatorSize = 16;
 
   @override
   ConsumerState<DiaryDayScreen> createState() => _DiaryDayScreenState();
 }
 
 class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
-  final TextEditingController _answer = TextEditingController();
+  /// One per answer field, by field number; made as the fields first show,
+  /// with the saved answer of a completed day.
+  final Map<int, TextEditingController> _fields = {};
   bool _saving = false;
   String? _saveError;
 
@@ -55,21 +65,37 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
   DiaryEntry? _saved;
 
   @override
-  void initState() {
-    super.initState();
-    _answer.addListener(_onAnswerChanged);
-  }
-
-  @override
   void dispose() {
-    _answer
-      ..removeListener(_onAnswerChanged)
-      ..dispose();
+    for (final field in _fields.values) {
+      field
+        ..removeListener(_onAnswerChanged)
+        ..dispose();
+    }
     super.dispose();
   }
 
+  TextEditingController _field(DiaryDay day, int field) => _fields.putIfAbsent(
+    field,
+    () =>
+        TextEditingController(text: day.answerFor(field))
+          ..addListener(_onAnswerChanged),
+  );
+
   // Rebuilds the save button's enabled state.
   void _onAnswerChanged() => setState(() {});
+
+  /// The answers to send, one per field in order: none for a day without
+  /// fields.
+  List<String> _answers(DiaryDay day) => [
+    for (final block in day.answerFields) _field(day, block.field).text,
+  ];
+
+  /// A day with fields needs at least one that is not blank (the backend
+  /// says so too); a day without fields is saved as is.
+  bool _canSave(DiaryDay day) {
+    final answers = _answers(day);
+    return answers.isEmpty || answers.any((a) => a.trim().isNotEmpty);
+  }
 
   void _back() {
     if (context.canPop()) {
@@ -88,8 +114,8 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
   }
 
   Future<void> _save(DiaryDay day) async {
-    final answer = _answer.text;
-    if (_saving || answer.trim().isEmpty) return;
+    if (_saving || !_canSave(day)) return;
+    final answers = _answers(day);
     final userId = ref.read(signedInUserIdProvider);
     if (userId == null) return;
 
@@ -101,7 +127,7 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
     try {
       final entry = await ref
           .read(diaryRepositoryProvider)
-          .saveAnswer(day.dayNumber, answer);
+          .saveAnswers(day.dayNumber, answers);
       // The list and the home progress move on to the next day.
       ref
         ..invalidate(diaryProgramProvider(userId))
@@ -116,7 +142,7 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
         ..showSnackBar(const SnackBar(content: Text(DiaryText.saved)));
     } on Object catch (error) {
       if (!mounted) return;
-      // The typed answer stays in the field, so nothing is lost.
+      // The typed answers stay in the fields, so nothing is lost.
       setState(() {
         _saving = false;
         _saveError = DiaryText.saveError(error);
@@ -184,12 +210,13 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
 
   Widget _content(DiaryDay loaded) {
     final saved = _saved;
+    // Just saved: read only, the fields keep what was typed.
     final day = saved == null
         ? loaded
         : loaded.copyWith(status: DiaryDayStatus.completed, answer: saved);
     final textTheme = Theme.of(context).textTheme;
     final padding = MediaQuery.paddingOf(context);
-    final task = day.taskText ?? '';
+    final blocks = _visible(day.content);
 
     // The header's progress, from the list when it is at hand.
     final userId = ref.watch(signedInUserIdProvider);
@@ -197,6 +224,24 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
         ? null
         : ref.watch(diaryProgramProvider(userId)).value;
     final total = program == null || program.isEmpty ? null : program.totalDays;
+
+    // 32px between the title, the blocks and the button (612:6214).
+    final children = [
+      if (day.title.trim().isNotEmpty)
+        Text(day.title.trim(), style: textTheme.titleLarge),
+      if (blocks.isNotEmpty)
+        Column(
+          key: DiaryDayScreen.taskKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, block) in blocks.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.xl),
+              _block(day, i, block),
+            ],
+          ],
+        ),
+      if (day.isActive) ..._form(day),
+    ];
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -220,21 +265,10 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (day.title.trim().isNotEmpty) ...[
-                  Text(day.title.trim(), style: textTheme.titleLarge),
-                  const SizedBox(height: AppSpacing.lg),
+                for (final (i, child) in children.indexed) ...[
+                  if (i > 0) const SizedBox(height: AppSpacing.xl),
+                  child,
                 ],
-                if (task.isNotEmpty) ...[
-                  DiaryTaskBox(key: DiaryDayScreen.taskKey, text: task),
-                  const SizedBox(height: AppSpacing.xl),
-                ],
-                if (day.isCompleted)
-                  DiaryAnswerView(
-                    key: DiaryDayScreen.answerKey,
-                    answer: day.answer?.answerText ?? '',
-                  )
-                else if (day.isActive)
-                  ..._form(day),
               ],
             ),
           ),
@@ -243,41 +277,82 @@ class _DiaryDayScreenState extends ConsumerState<DiaryDayScreen> {
     );
   }
 
+  /// [blocks] without blank paragraphs, and paragraphs without the blank
+  /// lines around them: the gaps between blocks come from the layout.
+  static List<DiaryBlock> _visible(List<DiaryBlock> blocks) => [
+    for (final block in blocks)
+      switch (block) {
+        DiaryTextBlock() when block.isBlank => null,
+        DiaryTextBlock() => DiaryTextBlock(block.displayText),
+        DiaryAnswerBlock() => block,
+      },
+  ].nonNulls.toList();
+
+  Widget _block(DiaryDay day, int index, DiaryBlock block) => switch (block) {
+    DiaryTextBlock(:final text) => DiaryTaskText(
+      key: DiaryDayScreen.textBlockKey(index),
+      text: text,
+    ),
+    // TODO(figma): 612:6214 shows the active day only; a completed day
+    // with several answers has no mockup, so it reuses the same fields,
+    // read only.
+    DiaryAnswerBlock(:final field) => DiaryAnswerField(
+      key: DiaryDayScreen.answerFieldKey(field),
+      controller: _field(day, field),
+      readOnly: !day.isActive,
+      enabled: !_saving,
+    ),
+  };
+
   List<Widget> _form(DiaryDay day) {
     final saveError = _saveError;
-    final canSave = !_saving && _answer.text.trim().isNotEmpty;
+    final canSave = !_saving && _canSave(day);
 
     return [
-      AppTextField(
-        key: DiaryDayScreen.answerFieldKey,
-        controller: _answer,
-        enabled: !_saving,
-        hintText: DiaryText.answerHint,
-        fillColor: AppColors.lightBlueTint,
-        keyboardType: TextInputType.multiline,
-        textInputAction: TextInputAction.newline,
-        minLines: DiaryDayScreen.answerMinLines,
-        maxLines: null,
-        contentPadding: const EdgeInsets.all(AppSpacing.md),
-      ),
-      const SizedBox(height: AppSpacing.xl),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: AppGridButton(
-          key: DiaryDayScreen.saveKey,
-          label: DiaryText.save,
-          onPressed: canSave ? () => _save(day) : null,
+      // `Сохранить` keeps its place and label; a progress turns next to it
+      // while saving.
+      LayoutBuilder(
+        builder: (context, constraints) => Stack(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppGridButton(
+                key: DiaryDayScreen.saveKey,
+                label: DiaryText.save,
+                onPressed: canSave ? () => _save(day) : null,
+              ),
+            ),
+            if (_saving)
+              PositionedDirectional(
+                start:
+                    AppGrid.span(
+                      constraints.maxWidth,
+                      AppGridButton.defaultColumns,
+                    ) +
+                    AppSpacing.md,
+                top:
+                    (AppGridButton.height -
+                        DiaryDayScreen.savingIndicatorSize) /
+                    2,
+                child: const SizedBox.square(
+                  key: DiaryDayScreen.savingKey,
+                  dimension: DiaryDayScreen.savingIndicatorSize,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.basicBlack,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
-      if (saveError != null) ...[
-        const SizedBox(height: AppSpacing.md),
+      if (saveError != null)
         Text(
           saveError,
           key: DiaryDayScreen.saveErrorKey,
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: AppColors.fireRed),
         ),
-      ],
     ];
   }
 }

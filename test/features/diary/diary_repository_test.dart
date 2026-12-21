@@ -40,45 +40,74 @@ void main() {
 
     test('fetchDay: GET /diary/days/{n} with the saved answer', () async {
       final backend = FakeBackend({
-        getDay(24): dayResponse(24, 'completed', answer: entryJson('Ответ')),
+        getDay(24): dayResponse(
+          24,
+          'completed',
+          blocks: [
+            textBlock('Первое'),
+            answerBlock(1),
+            textBlock('Второе'),
+            answerBlock(2),
+          ],
+          answer: entryJson(['Ответ 1', 'Ответ 2']),
+        ),
       });
 
       final day = await _repository(backend).fetchDay(24);
 
       expect(day.dayNumber, 24);
       expect(day.isCompleted, isTrue);
-      expect(day.answer?.answerText, 'Ответ');
+      expect(day.answerFields, const [
+        DiaryAnswerBlock(1),
+        DiaryAnswerBlock(2),
+      ]);
+      expect(day.answers, ['Ответ 1', 'Ответ 2']);
     });
 
-    test('saveAnswer: POST {answer} with the device timezone in '
-        'X-Timezone', () async {
+    test('saveAnswers: POST {answers} in field order with the device '
+        'timezone in X-Timezone', () async {
       final backend = FakeBackend({
-        postAnswer(25): savedResponse('Мой ответ\nвторая строка'),
+        postAnswer(25): savedResponse(['Первый\nв две строки', '', 'Третий']),
       });
 
       final entry = await _repository(backend)
-          .saveAnswer(25, 'Мой ответ\nвторая строка');
+          .saveAnswers(25, ['Первый\nв две строки', '', 'Третий']);
 
       final request = backend.requestsTo(postAnswer(25)).single;
-      expect(request.data, {'answer': 'Мой ответ\nвторая строка'});
+      expect(request.data, {
+        'answers': ['Первый\nв две строки', '', 'Третий'],
+      });
       expect(request.headers[DiaryRepository.timezoneHeader], testTimezone);
       expect(request.headers['Authorization'], 'Bearer token');
-      expect(entry.answerText, 'Мой ответ\nвторая строка');
+      expect(entry.answers, ['Первый\nв две строки', '', 'Третий']);
       expect(entry.completedDate, '2026-12-21');
     });
 
-    test('saveAnswer: no timezone, no request', () async {
-      final backend = FakeBackend({postAnswer(25): savedResponse('x')});
+    test('saveAnswers: a day without fields sends an empty list', () async {
+      final backend = FakeBackend({postAnswer(25): savedResponse(const [])});
+
+      final entry = await _repository(backend).saveAnswers(25, const []);
+
+      expect(backend.requestsTo(postAnswer(25)).single.data, {
+        'answers': <String>[],
+      });
+      expect(entry.answers, isEmpty);
+    });
+
+    test('saveAnswers: no timezone, no request', () async {
+      final backend = FakeBackend({
+        postAnswer(25): savedResponse(['x']),
+      });
 
       await expectLater(
         _repository(
           backend,
           timezone: () async => throw Exception('no plugin'),
-        ).saveAnswer(25, 'x'),
+        ).saveAnswers(25, ['x']),
         throwsA(isA<DiaryTimezoneException>()),
       );
       await expectLater(
-        _repository(backend, timezone: () async => '').saveAnswer(25, 'x'),
+        _repository(backend, timezone: () async => '').saveAnswers(25, ['x']),
         throwsA(isA<DiaryTimezoneException>()),
       );
       expect(backend.requestsTo(postAnswer(25)), isEmpty);
@@ -116,7 +145,7 @@ void main() {
           for (final call in <Future<Object?> Function()>[
             repository.fetchDays,
             () => repository.fetchDay(26),
-            () => repository.saveAnswer(26, 'x'),
+            () => repository.saveAnswers(26, ['x']),
           ]) {
             final error = await _apiError(call);
             expect(error.code, code);
