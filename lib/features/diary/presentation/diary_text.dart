@@ -27,7 +27,6 @@ abstract final class DiaryText {
   static const String task = 'Задание';
   static const String viewEntries = 'Посмотреть записи';
   static const String answerHint = 'Ваш ответ';
-  static const String yourAnswer = 'Ваш ответ';
   static const String save = 'Сохранить';
   static const String saved = 'Ответ сохранён';
 

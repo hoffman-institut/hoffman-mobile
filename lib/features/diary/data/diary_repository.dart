@@ -42,7 +42,7 @@ class DiaryRepository {
     }
   }
 
-  /// One day, with the saved answer once completed. A day ahead of the
+  /// One day, with the saved answers once completed. A day ahead of the
   /// user's progress throws `DAY_LOCKED` (403); an unknown one, 404.
   Future<DiaryDay> fetchDay(int dayNumber) async {
     try {
@@ -57,12 +57,15 @@ class DiaryRepository {
     }
   }
 
-  /// Saves the answer of the active day, with the device timezone in
-  /// [timezoneHeader]. Throws `DAY_LOCKED` (403) for any other day and
-  /// `ALREADY_COMPLETED_TODAY` (422) when a day was already completed on
-  /// the user's current calendar date; [DiaryTimezoneException] when the
-  /// timezone cannot be read (nothing is sent then).
-  Future<DiaryEntry> saveAnswer(int dayNumber, String answer) async {
+  /// Saves the answers of the active day, one per answer field in the
+  /// order of [DiaryDay.answerFields] (none for a day without fields), with
+  /// the device timezone in [timezoneHeader]. Throws `DAY_LOCKED` (403) for
+  /// any other day, `ALREADY_COMPLETED_TODAY` (422) when a day was already
+  /// completed on the user's current calendar date and `VALIDATION_ERROR`
+  /// (422) for a wrong number of answers, all of them blank or one too
+  /// long; [DiaryTimezoneException] when the timezone cannot be read
+  /// (nothing is sent then).
+  Future<DiaryEntry> saveAnswers(int dayNumber, List<String> answers) async {
     final String timezone;
     try {
       timezone = await _timezone();
@@ -76,7 +79,7 @@ class DiaryRepository {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '$_path/$dayNumber/answer',
-        data: {'answer': answer},
+        data: {'answers': answers},
         options: Options(headers: {timezoneHeader: timezone}),
       );
       return DiaryEntry.fromJson(

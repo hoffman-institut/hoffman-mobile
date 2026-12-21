@@ -37,6 +37,8 @@ class AppTextField extends StatelessWidget {
     this.onSubmitted,
     this.minLines,
     this.maxLines = 1,
+    this.readOnly = false,
+    this.scrollController,
     this.contentPadding = const EdgeInsets.all(_contentPadding),
   });
 
@@ -76,6 +78,15 @@ class AppTextField extends StatelessWidget {
   /// default. `null` [maxLines] grows with the text.
   final int? minLines;
   final int? maxLines;
+
+  /// Shows the text without letting it change (e.g. a saved diary answer):
+  /// it keeps the [fillColor] of an enabled field and can still be selected
+  /// and scrolled, but never gets the focus outline.
+  final bool readOnly;
+
+  /// Scroll position of a multi-line field that has outgrown [maxLines],
+  /// e.g. for a scrollbar.
+  final ScrollController? scrollController;
   final EdgeInsetsGeometry contentPadding;
 
   bool get _hasError => errorText != null;
@@ -122,6 +133,8 @@ class AppTextField extends StatelessWidget {
           onSubmitted: onSubmitted,
           minLines: minLines,
           maxLines: maxLines,
+          readOnly: readOnly,
+          scrollController: scrollController,
           style: textTheme.bodySmall,
           cursorColor: AppColors.basicBlack,
           decoration: InputDecoration(
@@ -137,7 +150,11 @@ class AppTextField extends StatelessWidget {
             border: _border(null),
             enabledBorder: _border(_hasError ? AppColors.fireRed : null),
             focusedBorder: _border(
-              _hasError ? AppColors.fireRed : AppColors.basicBlack,
+              _hasError
+                  ? AppColors.fireRed
+                  : readOnly
+                  ? null
+                  : AppColors.basicBlack,
             ),
             disabledBorder: _border(null),
           ),

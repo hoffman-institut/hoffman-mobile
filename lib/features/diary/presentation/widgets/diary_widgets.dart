@@ -41,7 +41,8 @@ class DiaryActiveDayPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final task = day.taskText ?? '';
+    // The paragraphs only: no answer fields, no `[[answer]]` markers.
+    final task = day.taskPreview;
 
     return _Panel(
       children: [
@@ -411,65 +412,96 @@ class DiaryDayHeader extends StatelessWidget {
   }
 }
 
-/// The task of a day (2:1650): the text exactly as the backend sends it —
-/// line breaks, lines of dots and `QR-CODE` placeholders included — in a
-/// `Light blue tint` box. The screen scrolls, not the box.
-class DiaryTaskBox extends StatelessWidget {
-  const DiaryTaskBox({required this.text, super.key});
+/// A paragraph of a day's task (612:6214 `Day`): the text exactly as the
+/// backend sends it — line breaks, lines of dots and `QR-CODE` placeholders
+/// included — on the screen's background. The screen scrolls, not the text.
+class DiaryTaskText extends StatelessWidget {
+  const DiaryTaskText({required this.text, super.key});
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.lightBlueTint,
-        borderRadius: AppTextField.borderRadius,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xl,
-        ),
-        child: SelectableText(
-          text,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: AppColors.softBlack),
-        ),
-      ),
+    return SelectableText(
+      text,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: AppColors.softBlack),
     );
   }
 }
 
-/// A saved answer, read only (no endpoint changes it): `Ваш ответ` over
-/// the text in the box of the answer field.
-// TODO(figma): no mockup of a completed day; styled after the answer field
-// of 2:1659.
-class DiaryAnswerView extends StatelessWidget {
-  const DiaryAnswerView({required this.answer, super.key});
+/// An answer field of a day (612:6483, 612:6484): a `Light blue tint`
+/// [AppTextField] with no label, [minLines] high when empty, growing with
+/// the text up to [maxLines] (the 424px box of 612:6483), then scrolling
+/// inside with the scrollbar of the mockup.
+///
+/// [readOnly] shows a saved answer: selectable, never editable.
+class DiaryAnswerField extends StatefulWidget {
+  const DiaryAnswerField({
+    required this.controller,
+    super.key,
+    this.readOnly = false,
+    this.enabled = true,
+  });
 
-  final String answer;
+  /// Lines of an empty field (the 66px box of 612:6484).
+  static const int minLines = 3;
+
+  /// Lines before the field scrolls: 424px of 612:6483 at `bodySmall`
+  /// (12px × 1.15) with the 16px padding.
+  static const int maxLines = 28;
+
+  /// The scrollbar of 612:6467: 8px wide, 16px in from the edges.
+  static const double scrollbarThickness = AppSpacing.sm;
+
+  final TextEditingController controller;
+  final bool readOnly;
+  final bool enabled;
+
+  @override
+  State<DiaryAnswerField> createState() => _DiaryAnswerFieldState();
+}
+
+class _DiaryAnswerFieldState extends State<DiaryAnswerField> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(DiaryText.yourAnswer, style: textTheme.labelMedium),
-        const SizedBox(height: AppSpacing.sm),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.lightBlueTint,
-            borderRadius: AppTextField.borderRadius,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: SelectableText(answer, style: textTheme.bodySmall),
-          ),
+    // TODO(figma): 612:6467 also outlines the scrollbar's track; only the
+    // thumb is drawn here.
+    return RawScrollbar(
+      controller: _scroll,
+      thumbVisibility: true,
+      thumbColor: AppColors.basicBlack,
+      thickness: DiaryAnswerField.scrollbarThickness,
+      radius: const Radius.circular(DiaryAnswerField.scrollbarThickness / 2),
+      crossAxisMargin: AppSpacing.md,
+      mainAxisMargin: AppSpacing.md,
+      child: AppTextField(
+        controller: widget.controller,
+        scrollController: _scroll,
+        readOnly: widget.readOnly,
+        enabled: widget.enabled,
+        hintText: widget.readOnly ? null : DiaryText.answerHint,
+        fillColor: AppColors.lightBlueTint,
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        minLines: DiaryAnswerField.minLines,
+        maxLines: DiaryAnswerField.maxLines,
+        // The text stops short of the scrollbar.
+        contentPadding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md * 2 + DiaryAnswerField.scrollbarThickness,
+          AppSpacing.md,
         ),
-      ],
+      ),
     );
   }
 }
