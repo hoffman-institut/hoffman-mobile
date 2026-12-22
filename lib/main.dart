@@ -20,7 +20,7 @@ Future<void> main() async {
     // Meditations keep playing in the background, with the system media
     // controls.
     await JustAudioBackground.init(
-      androidNotificationChannelId: 'com.hoffman.hoffman.channel.audio',
+      androidNotificationChannelId: 'ru.hoffmaninstitut.app.channel.audio',
       androidNotificationChannelName: 'Медитации',
       androidNotificationOngoing: true,
     );

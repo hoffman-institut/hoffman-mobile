@@ -1,4 +1,4 @@
-package com.hoffman.hoffman
+package ru.hoffmaninstitut.app
 
 import com.ryanheise.audioservice.AudioServiceActivity
 
